@@ -3,8 +3,8 @@
  *
  * Registers:
  * - a right-sidebar tab type (kind `dsh-ppt`) with a guide entry and body;
- * - a small launcher in the composer dock that opens the tab and watches for a
- *   newly created deck, so a chat request visibly opens the editor;
+ * - an invisible status watcher that opens the tab when a chat request creates
+ *   or replaces a deck (there is no composer launcher entry);
  * - the slide workspace UI: thumbnails, live preview, inline text editing,
  *   layout editing, presentation mode, theme cycling and PPTX export.
  *
@@ -26,9 +26,6 @@ window.__ModuleLoader__.load({
     const zh = {
       'tab.title': '演示文稿',
       'guide.description': '用对话生成、编辑并导出 PPTX',
-      'launcher.generate': '用对话生成演示文稿',
-      'launcher.open': '演示文稿 · {count} 页',
-      'launcher.label': '打开 PPT 工作台',
       'loading': '正在读取演示文稿…',
       'error.title': '演示文稿工作台暂时不可用',
       'error.retry': '重试',
@@ -117,9 +114,6 @@ window.__ModuleLoader__.load({
     const en = {
       'tab.title': 'Slides',
       'guide.description': 'Create, edit, and export PPTX through chat',
-      'launcher.generate': 'Generate slides with chat',
-      'launcher.open': 'Slides · {count} pages',
-      'launcher.label': 'Open the slide workspace',
       'loading': 'Reading the presentation…',
       'error.title': 'The slide workspace is unavailable',
       'error.retry': 'Retry',
@@ -1939,64 +1933,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /**
-     * Compact entry below the composer. It watches the session status so the
-     * editor can open when a chat request creates the first deck.
-     */
-    function PptLauncher(props) {
-      const { sessionId, t, open, openIfClosed } = props
-      const [status, setStatus] = useState(null)
-      const previousExistsRef = useRef(null)
-      const previousIdRef = useRef(null)
-
-      useEffect(() => {
-        if (!sessionId) return undefined
-        previousExistsRef.current = null
-        previousIdRef.current = null
-        setStatus(null)
-        let alive = true
-        const load = async (initial) => {
-          try {
-            const next = await apiGet(`status${sessionQuery(sessionId)}`)
-            if (!alive) return
-            setStatus(next)
-            if (initial || previousExistsRef.current === null) {
-              previousExistsRef.current = next.exists === true
-              previousIdRef.current = next.exists === true ? (next.id ?? null) : null
-            } else {
-              const hadDeck = previousExistsRef.current === true
-              const hadId = previousIdRef.current
-              const created = next.exists === true && (!hadDeck || (next.id ?? null) !== hadId)
-              if (created) openIfClosed(sessionId)
-              previousExistsRef.current = next.exists === true
-              previousIdRef.current = next.exists === true ? (next.id ?? null) : null
-            }
-          } catch {
-            // A transient failure keeps the previous label; the next poll retries.
-          }
-        }
-        void load(true)
-        const timer = setInterval(() => {
-          if (document.visibilityState === 'visible') void load(false)
-        }, 4000)
-        return () => {
-          alive = false
-          clearInterval(timer)
-        }
-      }, [sessionId, openIfClosed])
-
-      if (!sessionId) return null
-      const exists = status?.exists === true
-      const label = exists ? t('launcher.open', { count: status.slideCount }) : t('launcher.generate')
-      return h('button', {
-        type: 'button', className: 'dsppt-launcher', onClick: () => open(sessionId),
-        title: t('launcher.label'), 'aria-label': t('launcher.label'),
-      },
-        h('span', { className: 'dsppt-launcher-icon' }, h(Icon, { name: 'slide', size: 15 })),
-        h('span', { className: 'dsppt-launcher-text' }, label),
-      )
-    }
-
     const CSS = String.raw`
 .dsppt-root{box-sizing:border-box;position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;font-family:var(--dsw-font-family,"PingFang SC","Microsoft YaHei",system-ui,sans-serif);font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);container-type:inline-size}
 .dsppt-root *{box-sizing:border-box}
@@ -2097,11 +2033,6 @@ window.__ModuleLoader__.load({
 .dsppt-spinner{width:22px;height:22px;border:2px solid var(--dsw-alias-border-l1);border-top-color:var(--dsw-alias-brand-primary);border-radius:50%;animation:dsppt-spin .8s linear infinite}
 .dsppt-tab-title{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .dsppt-tab-icon{flex:none}
-.dsppt-launcher{display:inline-flex;align-items:center;gap:7px;max-width:100%;margin-top:6px;padding:5px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1.4;cursor:pointer}
-.dsppt-launcher:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
-.dsppt-launcher:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.dsppt-launcher-icon{flex:none;display:inline-flex;color:var(--dsw-alias-brand-primary)}
-.dsppt-launcher-text{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dsppt-present{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:32px;border:0;background:#0c0d0e;color:#fff;overflow:hidden}
 .dsppt-present[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 .dsppt-present::backdrop{background:#000}
@@ -2295,35 +2226,47 @@ window.__ModuleLoader__.load({
         'dsh-ppt-workspace: tab title',
       )
 
-      const open = (sessionId) => {
-        try {
-          if (ctx.sidebarRight.mounted?.getSnapshot?.() !== sessionId) return
-          ctx.sidebarRight.openTab(TAB_KIND)
-        } catch {
-          // The sidebar may be unavailable while the shell is shutting down.
+      // Watch the mounted conversation for a newly created/replaced deck and
+      // open the workspace tab if it is not already present. This is invisible:
+      // there is intentionally no persistent launcher entry in the composer.
+      ctx.effect(() => {
+        const observed = new Map()
+        let disposed = false
+        let inFlight = false
+        const tick = async () => {
+          if (disposed || inFlight) return
+          if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+          const sessionId = ctx.sidebarRight.mounted?.getSnapshot?.()
+          if (typeof sessionId !== 'string' || sessionId === '') return
+          inFlight = true
+          try {
+            const status = await apiGet(`status${sessionQuery(sessionId)}`)
+            if (disposed || ctx.sidebarRight.mounted?.getSnapshot?.() !== sessionId) return
+            const current = status?.exists === true ? (status.id ?? null) : null
+            if (!observed.has(sessionId)) {
+              observed.set(sessionId, current)
+              return
+            }
+            if (current !== null && current !== observed.get(sessionId)) {
+              const tabs = ctx.sidebarRight.openTabs?.getSnapshot?.() ?? []
+              if (!tabs.some((tab) => tab.sessionId === sessionId && tab.kind === TAB_KIND)) {
+                ctx.sidebarRight.openTab(TAB_KIND)
+              }
+            }
+            observed.set(sessionId, current)
+          } catch {
+            // A transient status failure must not affect the workspace.
+          } finally {
+            inFlight = false
+          }
         }
-      }
-      const openIfClosed = (sessionId) => {
-        try {
-          if (ctx.sidebarRight.mounted?.getSnapshot?.() !== sessionId) return
-          const tabs = ctx.sidebarRight.openTabs?.getSnapshot?.() ?? []
-          if (tabs.some((tab) => tab.sessionId === sessionId && tab.kind === TAB_KIND)) return
-          ctx.sidebarRight.openTab(TAB_KIND)
-        } catch {
-          // Best effort: a future click still opens the workspace.
+        void tick()
+        const timer = setInterval(() => { void tick() }, 4000)
+        return () => {
+          disposed = true
+          clearInterval(timer)
         }
-      }
-
-      ctx.effect(
-        () => ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-          name: 'conversation.composer.dock',
-          id: 'dsh-ppt-workspace.launcher',
-          order: 40,
-          locale: NS,
-          inject: () => ({ open, openIfClosed }),
-        }, PptLauncher)),
-        'dsh-ppt-workspace: composer launcher',
-      )
+      }, 'dsh-ppt-workspace: auto-open')
     }
 
     return {
