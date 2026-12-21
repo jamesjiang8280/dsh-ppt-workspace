@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Slide workspace",
-    "description": "Generate and edit a presentation from the DSH chat through the “ppt_deck” tool while a live workspace previews it on the right. Double-click text to edit it, multi-select pages with Shift/Ctrl to delete them in bulk, switch palettes, change layouts, present, and export an editable PPTX. It offers nine structured layouts, not free-form drag-and-drop, and keeps one presentation per conversation. Open it from the “Generate slides with chat” launcher below the composer or from right sidebar + → Slides."
+    "description": "Generate and edit a presentation from the DSH chat through the “ppt_deck” tool while a live workspace previews it on the right. Double-click text to edit it, multi-select pages with Shift/Ctrl to delete them in bulk, drag a page or the whole selection to reorder, switch palettes, change layouts, present, and export an editable PPTX. It offers nine structured layouts, not free-form drag-and-drop, and keeps one presentation per conversation. Open it from the “Generate slides with chat” launcher below the composer or from right sidebar + → Slides."
   }
 }

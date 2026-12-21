@@ -107,6 +107,7 @@ export function apply(ctx, config = {}) {
       '- add_slide: add a slide; pass layout and optional data. `after` inserts after that slide, otherwise the slide is appended.',
       '- duplicate_slide, delete_slide, move_slide: reorganise pages. move_slide takes slide and to.',
       '- delete_slides: remove several slides at once. Pass slide_numbers as an array of 1-based slide numbers.',
+      '- reorder_slides: reorder the whole deck. Pass order, the complete list of slide IDs in the desired order (read the deck first to get IDs).',
       '- set_theme, set_title: change the palette or deck name.',
       '- export: write the editable .pptx into the conversation workspace. Optional path must stay inside that workspace.',
       '',
@@ -129,7 +130,7 @@ export function apply(ctx, config = {}) {
       properties: {
         action: {
           type: 'string',
-          enum: ['create', 'read', 'update_slide', 'add_slide', 'delete_slide', 'delete_slides', 'duplicate_slide', 'move_slide', 'set_theme', 'set_title', 'export'],
+          enum: ['create', 'read', 'update_slide', 'add_slide', 'delete_slide', 'delete_slides', 'duplicate_slide', 'move_slide', 'reorder_slides', 'set_theme', 'set_title', 'export'],
           description: 'Operation to perform.',
         },
         title: { type: 'string', description: 'Deck title for create/set_title.' },
@@ -147,6 +148,10 @@ export function apply(ctx, config = {}) {
         layout: { type: 'string', enum: LAYOUTS, description: 'For add_slide: layout name.' },
         after: { type: 'integer', minimum: 1, description: 'For add_slide: insert after this 1-based slide; omit to append.' },
         to: { type: 'integer', minimum: 1, description: 'For move_slide: destination 1-based position.' },
+        order: {
+          type: 'array', items: { type: 'string' },
+          description: 'For reorder_slides: every slide ID, once, in the desired order.',
+        },
         path: { type: 'string', description: 'For export: optional .pptx path inside the conversation workspace.' },
       },
       required: ['action'],
@@ -305,6 +310,16 @@ export function apply(ctx, config = {}) {
         })
       }
 
+      if (action === 'reorder_slides') {
+        const order = Array.isArray(args.order) ? args.order : []
+        if (order.length === 0) throw new Error('"order" must be a non-empty array of slide IDs for reorder_slides.')
+        const result = await service.mutate(sessionId, { operation: { type: 'reorder_slides', order } }, session)
+        return finish({
+          message: result.message, title: result.deck.title, theme: result.deck.theme, version: result.deck.version,
+          slideCount: result.deck.slides.length, summary: summarizeDeck(result.deck),
+        })
+      }
+
       if (action === 'move_slide') {
         const position = slidePositions(args.slide)
         if (position === undefined) throw new Error('"slide" is required for move_slide.')
@@ -316,7 +331,7 @@ export function apply(ctx, config = {}) {
         })
       }
 
-      throw new Error(`Invalid action "${action}". Available actions: create, read, update_slide, add_slide, delete_slide, delete_slides, duplicate_slide, move_slide, set_theme, set_title, export.`)
+      throw new Error(`Invalid action "${action}". Available actions: create, read, update_slide, add_slide, delete_slide, delete_slides, duplicate_slide, move_slide, reorder_slides, set_theme, set_title, export.`)
     },
   })
 

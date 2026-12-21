@@ -88,7 +88,7 @@ window.__ModuleLoader__.load({
       'layout.closing': '结束页',
       'menu.addTitle': '添加一页',
       'hint.doubleClick': '双击文字，或聚焦后按 Enter 编辑',
-      'hint.multiSelect': 'Shift 连选 · Ctrl/⌘ 多选',
+      'hint.multiSelect': 'Shift 连选 · Ctrl/⌘ 多选 · 拖动排序',
       'disclaimer': 'AI 生成内容可能有误，请核实后使用',
       'confirm.delete': '删除这一页？',
       'confirm.deleteSelected': '删除选中的 {count} 页？',
@@ -179,7 +179,7 @@ window.__ModuleLoader__.load({
       'layout.closing': 'Closing',
       'menu.addTitle': 'Add a page',
       'hint.doubleClick': 'Double-click text, or focus it and press Enter, to edit',
-      'hint.multiSelect': 'Shift selects a range · Ctrl/⌘ toggles pages',
+      'hint.multiSelect': 'Shift selects a range · Ctrl/⌘ toggles pages · drag to reorder',
       'disclaimer': 'AI-generated content can be wrong; verify before use',
       'confirm.delete': 'Delete this page?',
       'confirm.deleteSelected': 'Delete {count} selected pages?',
@@ -857,6 +857,8 @@ window.__ModuleLoader__.load({
       const [waiting, setWaiting] = useState(false)
       const [addMenu, setAddMenu] = useState(false)
       const [pendingDelete, setPendingDelete] = useState(false)
+      const [dragState, setDragState] = useState(null)
+      const [dropTarget, setDropTarget] = useState(null)
       const [presenting, setPresenting] = useState(false)
       const [reloadNonce, setReloadNonce] = useState(0)
 
@@ -865,6 +867,8 @@ window.__ModuleLoader__.load({
       const selectedIdsRef = useRef([])
       const selectionAnchorRef = useRef(null)
       const suppressThumbnailClickRef = useRef(null)
+      const dragStateRef = useRef(null)
+      const dragSuppressUntilRef = useRef(0)
       const busyRef = useRef(false)
       const editingRef = useRef(null)
       const waitingRef = useRef(false)
@@ -899,7 +903,7 @@ window.__ModuleLoader__.load({
           setSelectedIds([])
           return
         }
-        if (origin === 'server' && editingRef.current !== null) return
+        if (origin === 'server' && (editingRef.current !== null || dragStateRef.current !== null)) return
         const current = deckRef.current
         if (origin === 'server' && current !== null && next.version < current.version) return
         deckRef.current = next
@@ -965,6 +969,10 @@ window.__ModuleLoader__.load({
         setNotice('')
         setAddMenu(false)
         setPendingDelete(false)
+        setDragState(null)
+        setDropTarget(null)
+        dragStateRef.current = null
+        dragSuppressUntilRef.current = 0
         setPresenting(false)
         ;(async () => {
           try {
@@ -999,10 +1007,10 @@ window.__ModuleLoader__.load({
           if (stopped || running) return
           running = true
           try {
-            if (!busyRef.current && editingRef.current === null) {
+            if (!busyRef.current && editingRef.current === null && dragStateRef.current === null) {
               const result = await apiGet(`deck${sessionQuery(sessionId)}`)
               if (stopped) return
-              if (busyRef.current || editingRef.current !== null) return
+              if (busyRef.current || editingRef.current !== null || dragStateRef.current !== null) return
               setSyncError('')
               setLoadError('')
               const next = result.deck
@@ -1256,6 +1264,143 @@ window.__ModuleLoader__.load({
         })
         mutationQueueRef.current = task
         return task
+      }
+
+      const clearDragState = () => {
+        dragStateRef.current = null
+        setDragState(null)
+        setDropTarget(null)
+      }
+
+      const dropTargetFor = (rail, clientY, movingIds) => {
+        const currentDeck = deckRef.current
+        if (!rail || currentDeck === null) return null
+        const buttons = rail.querySelectorAll('[data-slide-index]')
+        if (buttons.length === 0) return null
+        let candidate = null
+        for (const button of buttons) {
+          const rect = button.getBoundingClientRect()
+          if (clientY < rect.top + rect.height / 2) {
+            candidate = { index: Number(button.getAttribute('data-slide-index')), side: 'before' }
+            break
+          }
+        }
+        if (candidate === null) {
+          const last = buttons[buttons.length - 1]
+          candidate = { index: Number(last.getAttribute('data-slide-index')), side: 'after' }
+        }
+        const targetSlide = currentDeck.slides[candidate.index]
+        if (!targetSlide || movingIds.includes(targetSlide.id)) return null
+        return candidate
+      }
+
+      const handleDragStart = (event, slide) => {
+        if (deck === null || busyRef.current) {
+          event.preventDefault()
+          return
+        }
+        document.activeElement?.blur?.()
+        const currentSelection = selectedIdsRef.current
+        let ids
+        if (currentSelection.includes(slide.id)) {
+          ids = deck.slides.filter((item) => currentSelection.includes(item.id)).map((item) => item.id)
+        } else {
+          ids = [slide.id]
+          selectedIdsRef.current = ids
+          selectionAnchorRef.current = slide.id
+          selectedIdRef.current = slide.id
+          setSelectedIds(ids)
+          setSelectedId(slide.id)
+        }
+        if (selectedIdRef.current !== slide.id) {
+          selectedIdRef.current = slide.id
+          setSelectedId(slide.id)
+        }
+        selectionAnchorRef.current = slide.id
+        dragStateRef.current = { ids }
+        setDragState({ ids })
+        setDropTarget(null)
+        dragSuppressUntilRef.current = Date.now() + 1000
+        changeEditingKey(null)
+        setAddMenu(false)
+        setPendingDelete(false)
+        try {
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('text/plain', ids.join(','))
+        } catch {
+          // Some embedded webviews expose a reduced dataTransfer; the drag
+          // still works while dragStateRef is alive.
+        }
+      }
+
+      const handleDragEnd = () => {
+        dragSuppressUntilRef.current = Date.now() + 250
+        clearDragState()
+      }
+
+      const handleRailDragOver = (event) => {
+        const active = dragStateRef.current
+        if (active === null) return
+        event.preventDefault()
+        try {
+          event.dataTransfer.dropEffect = 'move'
+        } catch {
+          // Ignore a reduced dataTransfer.
+        }
+        const rail = event.currentTarget
+        const rect = rail.getBoundingClientRect()
+        if (event.clientY < rect.top + 28) rail.scrollTop -= 12
+        else if (event.clientY > rect.bottom - 28) rail.scrollTop += 12
+        const target = dropTargetFor(rail, event.clientY, active.ids)
+        setDropTarget((previous) => {
+          if (target === null) return previous === null ? previous : null
+          if (previous !== null && previous.index === target.index && previous.side === target.side) return previous
+          return target
+        })
+      }
+
+      const handleRailDragLeave = (event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        setDropTarget(null)
+      }
+
+      const handleRailDrop = (event) => {
+        const active = dragStateRef.current
+        if (active === null) return
+        event.preventDefault()
+        const currentDeck = deckRef.current
+        if (currentDeck === null) {
+          clearDragState()
+          return
+        }
+        const target = dropTargetFor(event.currentTarget, event.clientY, active.ids)
+        const selected = new Set(active.ids)
+        clearDragState()
+        if (target === null) return
+        const targetSlide = currentDeck.slides[target.index]
+        if (!targetSlide || selected.has(targetSlide.id)) return
+        const moving = currentDeck.slides.filter((slide) => selected.has(slide.id))
+        const remaining = currentDeck.slides.filter((slide) => !selected.has(slide.id))
+        const targetIndex = remaining.findIndex((slide) => slide.id === targetSlide.id)
+        if (targetIndex < 0) return
+        const insertAt = targetIndex + (target.side === 'after' ? 1 : 0)
+        const order = [
+          ...remaining.slice(0, insertAt),
+          ...moving,
+          ...remaining.slice(insertAt),
+        ].map((slide) => slide.id)
+        if (order.every((id, index) => id === currentDeck.slides[index].id)) return
+        void mutate({ type: 'reorder_slides', order }, { keepSelection: true })
+      }
+
+      const handleThumbnailClick = (event, slide) => {
+        if (Date.now() < dragSuppressUntilRef.current) return
+        const suppressed = suppressThumbnailClickRef.current
+        if (suppressed !== null && suppressed.id === slide.id && Date.now() < suppressed.until) {
+          suppressThumbnailClickRef.current = null
+          return
+        }
+        selectThumbnail(slide.id, event)
       }
 
       const onField = (path, value) => {
@@ -1564,31 +1709,37 @@ window.__ModuleLoader__.load({
       } else {
         const slides = deck.slides
         body = h('div', { className: 'dsppt-body', key: 'ready' },
-          h('div', { className: 'dsppt-rail', role: 'group', 'aria-label': t('tab.title') },
+          h('div', {
+            className: 'dsppt-rail', role: 'group', 'aria-label': t('tab.title'),
+            onDragOver: handleRailDragOver, onDrop: handleRailDrop, onDragLeave: handleRailDragLeave,
+          },
             slides.map((slide, index) => {
               const isSelected = selectedIds.includes(slide.id)
               const isCurrent = slide.id === currentSlide?.id
+              const isDragging = dragState !== null && dragState.ids.includes(slide.id)
+              const dropHere = dropTarget !== null && dropTarget.index === index
               return h('button', {
                 type: 'button', key: slide.id,
+                'data-slide-index': index,
+                draggable: !busy,
                 'aria-current': isCurrent ? 'true' : undefined,
                 'aria-pressed': isSelected,
                 'aria-label': `${t('slide.count', { current: index + 1, total: slides.length })}${slide.title ? `: ${slide.title}` : ''}`,
-                className: 'dsppt-thumb' + (isSelected ? ' is-selected' : '') + (isCurrent ? ' is-current' : ''),
+                className: 'dsppt-thumb'
+                  + (isSelected ? ' is-selected' : '')
+                  + (isCurrent ? ' is-current' : '')
+                  + (isDragging ? ' is-dragging' : '')
+                  + (dropHere ? (dropTarget.side === 'before' ? ' is-drop-before' : ' is-drop-after') : ''),
                 title: t('slide.count', { current: index + 1, total: slides.length }),
-                onClick: (event) => {
-                  const suppressed = suppressThumbnailClickRef.current
-                  if (suppressed !== null && suppressed.id === slide.id && Date.now() < suppressed.until) {
-                    suppressThumbnailClickRef.current = null
-                    return
-                  }
-                  selectThumbnail(slide.id, event)
-                },
+                onClick: (event) => handleThumbnailClick(event, slide),
                 onContextMenu: (event) => {
                   if (!event.ctrlKey) return
                   event.preventDefault()
                   selectThumbnail(slide.id, event)
                   suppressThumbnailClickRef.current = { id: slide.id, until: Date.now() + 350 }
                 },
+                onDragStart: (event) => handleDragStart(event, slide),
+                onDragEnd: handleDragEnd,
               },
                 h(ScaledSlide, { className: 'dsppt-thumb-stage', label: `${t('slide.count', { current: index + 1, total: slides.length })}` },
                   h(SlideView, {
@@ -1878,7 +2029,13 @@ window.__ModuleLoader__.load({
 .dsppt-banner-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dsppt-body{flex:1;min-height:0;min-width:0;display:flex}
 .dsppt-rail{flex:none;display:flex;flex-direction:column;gap:8px;width:88px;min-height:0;padding:8px 8px 12px;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);scrollbar-width:thin}
-.dsppt-thumb{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border:1.5px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}
+.dsppt-thumb{position:relative;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border:1.5px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:grab;user-select:none}
+.dsppt-thumb:active{cursor:grabbing}
+.dsppt-thumb.is-dragging{opacity:.45}
+.dsppt-thumb.is-drop-before,.dsppt-thumb.is-drop-after{z-index:1}
+.dsppt-thumb.is-drop-before::before,.dsppt-thumb.is-drop-after::after{content:"";position:absolute;left:2px;right:2px;height:3px;border-radius:2px;background:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);pointer-events:none;z-index:2}
+.dsppt-thumb.is-drop-before::before{top:-7px}
+.dsppt-thumb.is-drop-after::after{bottom:-7px}
 .dsppt-thumb:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dsppt-thumb.is-selected{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-1)}
 .dsppt-thumb.is-current .dsppt-thumb-num{color:var(--dsw-alias-brand-primary);font-weight:600}

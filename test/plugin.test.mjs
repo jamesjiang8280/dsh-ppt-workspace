@@ -130,6 +130,13 @@ test('registered tool and HTTP routes share one deck', async () => {
     const file = await stat(join(dir, 'API 测试.pptx'))
     assert.ok(file.size > 1000)
 
+    const current = await tool.execute({ action: 'read' }, exec)
+    const reverseOrder = current.deck.slides.map((slide) => slide.id).reverse()
+    const reordered = await tool.execute({ action: 'reorder_slides', order: reverseOrder }, exec)
+    assert.equal(reordered.ok, true)
+    assert.deepEqual(reordered.summary.slides.map((slide) => slide.slide), [1, 2])
+    assert.equal(reordered.summary.slides[0].title, '要点')
+
     const afterBulkDelete = await tool.execute({ action: 'delete_slides', slide_numbers: [2] }, exec)
     assert.equal(afterBulkDelete.ok, true)
     assert.equal(afterBulkDelete.slideCount, 1)

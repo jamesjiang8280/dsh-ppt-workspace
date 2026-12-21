@@ -170,3 +170,28 @@ test('bulk deletion removes selected pages and keeps the deck valid', async () =
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('reorder_slides accepts exactly the current slide ids', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-ppt-test-'))
+  try {
+    const { session, service } = fixture()
+    session.header.cwd = dir
+    await service.createDeck(session.id, {
+      slides: [1, 2, 3, 4].map((n) => ({ layout: 'bullets', title: `Page ${n}` })),
+    })
+    const before = await service.getDeck(session.id)
+    const order = [before.slides[2].id, before.slides[0].id, before.slides[3].id, before.slides[1].id]
+    const reordered = await service.mutate(session.id, { operation: { type: 'reorder_slides', order } })
+    assert.deepEqual(reordered.deck.slides.map((slide) => slide.title), ['Page 3', 'Page 1', 'Page 4', 'Page 2'])
+    await assert.rejects(
+      service.mutate(session.id, { operation: { type: 'reorder_slides', order: [before.slides[0].id] } }),
+      (error) => error.code === 'invalid-input',
+    )
+    await assert.rejects(
+      service.mutate(session.id, { operation: { type: 'reorder_slides', order: [before.slides[0].id, before.slides[0].id, before.slides[1].id, before.slides[2].id] } }),
+      (error) => error.code === 'invalid-input',
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
