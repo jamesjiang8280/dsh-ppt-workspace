@@ -19,12 +19,13 @@
 
 - 双击标题、正文、卡片、时间线、数据、对比栏或署名文字直接编辑，也可以 Tab 聚焦后按 Enter/F2；标题、小标题、标签等单行字段按 Enter 提交，正文等多行字段按 Enter 换行；点击别处提交，Esc 取消。
 - `＋` 选择版式新增一页，另有复制、删除、上移、下移。
+- 缩略图支持多选：单击选中一页，Shift 连选连续范围，Ctrl（Windows）/⌘（macOS）逐项切换；选中多页后，垃圾桶按钮会批量删除选中的页面。多选时复制、上移、下移会暂时禁用。
 - 顶部切换配色、进入演示（← / → 翻页，Esc 退出）、导出 PPTX。
 - 导出会写入当前工作目录的 `<演示文稿标题>.pptx`，并通过浏览器下载。
 
 ## 模型侧工具
 
-`ppt_deck` 的动作：`create`、`read`、`update_slide`、`add_slide`、`delete_slide`、`duplicate_slide`、`move_slide`、`set_theme`、`set_title`、`export`。演示文稿以结构化的版式描述，而不是整页截图，因此导出的文本和形状在 PowerPoint、Keynote 或 WPS 中仍可编辑。
+`ppt_deck` 的动作：`create`、`read`、`update_slide`、`add_slide`、`delete_slide`、`delete_slides`、`duplicate_slide`、`move_slide`、`set_theme`、`set_title`、`export`。批量删除使用 `delete_slides`，并传入 1 起始的 `slide_numbers` 数组。演示文稿以结构化的版式描述，而不是整页截图，因此导出的文本和形状在 PowerPoint、Keynote 或 WPS 中仍可编辑。
 
 九种版式：
 
@@ -79,7 +80,7 @@ npm install
 
 ```sh
 npm install
-npm run verify        # 语法检查 + 5 项自动化测试
+npm run verify        # 语法检查 + 6 项自动化测试
 npm pack              # 可选：生成 dsh-ppt-workspace-0.1.0.tgz 安装包
 ```
 
@@ -100,8 +101,8 @@ autoExportCreate: true   # create 动作完成后顺带导出一次；默认 tru
 ## 已验证范围
 
 - 在 DSH 0.3.0-rc.2 的本机 web profile 上安装并启用（插件行 `ppt-workspace` 为 active）。
-- `ppt_deck` 的 create/read/add_slide/delete_slide/set_theme/export 已实际调用；工具描述与路由在自动化测试中覆盖。
-- 自动化测试覆盖：工具与 HTTP 路由共用状态、版本冲突、主题切换、页面增删、提示转发、导出、下载和工作区路径限制（`npm test`）。`npm run verify` 同时运行语法检查与测试。
+- `ppt_deck` 的 create/read/add_slide/delete_slide/delete_slides/set_theme/export 已实际调用；工具描述与路由在自动化测试中覆盖。
+- 自动化测试覆盖：工具与 HTTP 路由共用状态、版本冲突、主题切换、页面增删与批量删除、提示转发、导出、下载和工作区路径限制（`npm test`）。`npm run verify` 同时运行语法检查与测试。
 - 右侧栏标签、侧栏入口和输入框入口均已注册到运行中的 Client 槽位。
 - 九种版式的 PPTX 写入与 LibreOffice 本地渲染已检查。
 - 运行中浏览器里的视觉/交互细节需要在刷新页面后确认；本机没有可用浏览器控制，因此没有做截图式验收。

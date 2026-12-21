@@ -1,6 +1,6 @@
 {
   "name": "dsh-ppt-workspace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Conversational slide workspace for DeepSeek Harness: generate and edit structured decks through chat, preview them in the right sidebar, edit text in place, and export editable PPTX files.",
   "type": "module",

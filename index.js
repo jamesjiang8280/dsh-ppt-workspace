@@ -106,6 +106,7 @@ export function apply(ctx, config = {}) {
       '- update_slide: change fields of one slide (1-based). `data` is merged into the slide; arrays replace the old array. Include layout to change the layout.',
       '- add_slide: add a slide; pass layout and optional data. `after` inserts after that slide, otherwise the slide is appended.',
       '- duplicate_slide, delete_slide, move_slide: reorganise pages. move_slide takes slide and to.',
+      '- delete_slides: remove several slides at once. Pass slide_numbers as an array of 1-based slide numbers.',
       '- set_theme, set_title: change the palette or deck name.',
       '- export: write the editable .pptx into the conversation workspace. Optional path must stay inside that workspace.',
       '',
@@ -128,7 +129,7 @@ export function apply(ctx, config = {}) {
       properties: {
         action: {
           type: 'string',
-          enum: ['create', 'read', 'update_slide', 'add_slide', 'delete_slide', 'duplicate_slide', 'move_slide', 'set_theme', 'set_title', 'export'],
+          enum: ['create', 'read', 'update_slide', 'add_slide', 'delete_slide', 'delete_slides', 'duplicate_slide', 'move_slide', 'set_theme', 'set_title', 'export'],
           description: 'Operation to perform.',
         },
         title: { type: 'string', description: 'Deck title for create/set_title.' },
@@ -138,6 +139,10 @@ export function apply(ctx, config = {}) {
           description: 'For create: an array of slide objects using the documented layouts.',
         },
         slide: { type: 'integer', minimum: 1, description: '1-based slide number for read/update/add/delete/duplicate/move.' },
+        slide_numbers: {
+          type: 'array', items: { type: 'integer', minimum: 1 },
+          description: 'For delete_slides: the 1-based slide numbers to remove together.',
+        },
         data: { type: 'object', additionalProperties: true, description: 'For update_slide/add_slide: fields to merge into the slide.' },
         layout: { type: 'string', enum: LAYOUTS, description: 'For add_slide: layout name.' },
         after: { type: 'integer', minimum: 1, description: 'For add_slide: insert after this 1-based slide; omit to append.' },
@@ -280,6 +285,16 @@ export function apply(ctx, config = {}) {
         })
       }
 
+      if (action === 'delete_slides') {
+        const numbers = Array.isArray(args.slide_numbers) ? args.slide_numbers : []
+        if (numbers.length === 0) throw new Error('"slide_numbers" must be a non-empty array for delete_slides.')
+        const result = await service.mutate(sessionId, { operation: { type: 'delete_slides', slides: numbers } }, session)
+        return finish({
+          message: result.message, title: result.deck.title, theme: result.deck.theme, version: result.deck.version,
+          slideCount: result.deck.slides.length, summary: summarizeDeck(result.deck), selected: result.selected,
+        })
+      }
+
       if (action === 'duplicate_slide') {
         const position = slidePositions(args.slide)
         if (position === undefined) throw new Error('"slide" is required for duplicate_slide.')
@@ -301,7 +316,7 @@ export function apply(ctx, config = {}) {
         })
       }
 
-      throw new Error(`Invalid action "${action}". Available actions: create, read, update_slide, add_slide, delete_slide, duplicate_slide, move_slide, set_theme, set_title, export.`)
+      throw new Error(`Invalid action "${action}". Available actions: create, read, update_slide, add_slide, delete_slide, delete_slides, duplicate_slide, move_slide, set_theme, set_title, export.`)
     },
   })
 

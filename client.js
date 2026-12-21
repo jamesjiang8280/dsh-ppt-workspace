@@ -63,6 +63,9 @@ window.__ModuleLoader__.load({
       'btn.add': '添加页',
       'btn.duplicate': '复制本页',
       'btn.delete': '删除本页',
+      'btn.deleteSelected': '删除选中的 {count} 页',
+      'btn.deleteConfirm': '删除',
+      'btn.singleOnly': '多选时请先单选一页',
       'btn.cancel': '取消',
       'btn.up': '上移本页',
       'btn.down': '下移本页',
@@ -85,9 +88,12 @@ window.__ModuleLoader__.load({
       'layout.closing': '结束页',
       'menu.addTitle': '添加一页',
       'hint.doubleClick': '双击文字，或聚焦后按 Enter 编辑',
+      'hint.multiSelect': 'Shift 连选 · Ctrl/⌘ 多选',
       'disclaimer': 'AI 生成内容可能有误，请核实后使用',
       'confirm.delete': '删除这一页？',
+      'confirm.deleteSelected': '删除选中的 {count} 页？',
       'error.deleteLast': '至少保留一页。',
+      'error.noSelection': '请先选择要删除的页面。',
       'error.versionConflict': '内容刚被 AI 更新，已刷新到最新版本，请再试一次。',
       'error.noDeck': '还没有演示文稿。',
       'error.titleEmpty': '演示文稿标题不能为空。',
@@ -98,6 +104,7 @@ window.__ModuleLoader__.load({
       'error.load': '读取演示文稿失败：{message}',
       'present.hint': '← → 翻页 · Esc 退出',
       'slide.count': '第 {current} / {total} 页',
+      'selection.count': '已选 {count} 页',
       'toolbar.title': '演示文稿',
       'file.unsaved': '未导出',
       'inline.placeholder': '双击添加文字',
@@ -147,6 +154,9 @@ window.__ModuleLoader__.load({
       'btn.add': 'Add page',
       'btn.duplicate': 'Duplicate page',
       'btn.delete': 'Delete page',
+      'btn.deleteSelected': 'Delete {count} selected pages',
+      'btn.deleteConfirm': 'Delete',
+      'btn.singleOnly': 'Select a single page first',
       'btn.cancel': 'Cancel',
       'btn.up': 'Move page up',
       'btn.down': 'Move page down',
@@ -169,9 +179,12 @@ window.__ModuleLoader__.load({
       'layout.closing': 'Closing',
       'menu.addTitle': 'Add a page',
       'hint.doubleClick': 'Double-click text, or focus it and press Enter, to edit',
+      'hint.multiSelect': 'Shift selects a range · Ctrl/⌘ toggles pages',
       'disclaimer': 'AI-generated content can be wrong; verify before use',
       'confirm.delete': 'Delete this page?',
+      'confirm.deleteSelected': 'Delete {count} selected pages?',
       'error.deleteLast': 'Keep at least one page.',
+      'error.noSelection': 'Select at least one page to delete.',
       'error.versionConflict': 'The AI just changed this deck. The latest version has been loaded; try again.',
       'error.noDeck': 'There is no presentation yet.',
       'error.titleEmpty': 'The presentation title cannot be empty.',
@@ -182,6 +195,7 @@ window.__ModuleLoader__.load({
       'error.load': 'Could not read the presentation: {message}',
       'present.hint': '← → pages · Esc exits',
       'slide.count': 'Page {current} of {total}',
+      'selection.count': '{count} selected',
       'toolbar.title': 'Slides',
       'file.unsaved': 'Not exported',
       'inline.placeholder': 'Double-click to add text',
@@ -828,6 +842,7 @@ window.__ModuleLoader__.load({
 
       const [deck, setDeck] = useState(null)
       const [selectedId, setSelectedId] = useState(null)
+      const [selectedIds, setSelectedIds] = useState([])
       const [loading, setLoading] = useState(true)
       const [loadedFor, setLoadedFor] = useState(null)
       const [error, setError] = useState('')
@@ -846,6 +861,10 @@ window.__ModuleLoader__.load({
       const [reloadNonce, setReloadNonce] = useState(0)
 
       const deckRef = useRef(null)
+      const selectedIdRef = useRef(null)
+      const selectedIdsRef = useRef([])
+      const selectionAnchorRef = useRef(null)
+      const suppressThumbnailClickRef = useRef(null)
       const busyRef = useRef(false)
       const editingRef = useRef(null)
       const waitingRef = useRef(false)
@@ -872,8 +891,12 @@ window.__ModuleLoader__.load({
       const adopt = useCallback((next, origin = 'local', explicitSelected) => {
         if (next === null) {
           deckRef.current = null
+          selectedIdRef.current = null
+          selectedIdsRef.current = []
+          selectionAnchorRef.current = null
           setDeck(null)
           setSelectedId(null)
+          setSelectedIds([])
           return
         }
         if (origin === 'server' && editingRef.current !== null) return
@@ -881,14 +904,32 @@ window.__ModuleLoader__.load({
         if (origin === 'server' && current !== null && next.version < current.version) return
         deckRef.current = next
         setDeck(next)
+        const valid = new Set(next.slides.map((slide) => slide.id))
+        let activeId
+        let selection
         if (explicitSelected !== undefined) {
-          const chosen = next.slides[explicitSelected]
-          setSelectedId(chosen?.id ?? next.slides[0]?.id ?? null)
+          activeId = next.slides[explicitSelected]?.id ?? next.slides[0]?.id ?? null
+          selection = activeId === null ? [] : [activeId]
+          selectionAnchorRef.current = activeId
         } else {
-          setSelectedId((previous) => (
-            next.slides.some((slide) => slide.id === previous) ? previous : (next.slides[0]?.id ?? null)
-          ))
+          const previousActive = selectedIdRef.current
+          const activeKept = previousActive !== null && valid.has(previousActive)
+          activeId = activeKept ? previousActive : (next.slides[0]?.id ?? null)
+          if (activeKept) {
+            selection = selectedIdsRef.current.filter((id) => valid.has(id))
+            if (selection.length === 0) selection = activeId === null ? [] : [activeId]
+            else if (!selection.includes(activeId)) selection = [activeId, ...selection]
+          } else {
+            selection = activeId === null ? [] : [activeId]
+          }
+          if (selectionAnchorRef.current === null || !valid.has(selectionAnchorRef.current)) {
+            selectionAnchorRef.current = activeId
+          }
         }
+        selectedIdRef.current = activeId
+        selectedIdsRef.current = selection
+        setSelectedId(activeId)
+        setSelectedIds(selection)
         if (origin === 'server' && waitingRef.current && next.version !== waitingBaseRef.current) {
           waitingRef.current = false
           waitingBaseRef.current = 0
@@ -910,7 +951,12 @@ window.__ModuleLoader__.load({
         setLoadedFor(null)
         setDeck(null)
         deckRef.current = null
+        selectedIdRef.current = null
+        selectedIdsRef.current = []
+        selectionAnchorRef.current = null
+        suppressThumbnailClickRef.current = null
         setSelectedId(null)
+        setSelectedIds([])
         changeEditingKey(null)
         editingRef.current = null
         setWaiting(false)
@@ -1027,15 +1073,8 @@ window.__ModuleLoader__.load({
       }, [notice])
 
       useEffect(() => {
-        if (deck === null) return
-        if (!deck.slides.some((slide) => slide.id === selectedId)) {
-          setSelectedId(deck.slides[0]?.id ?? null)
-        }
-      }, [deck, selectedId])
-
-      useEffect(() => {
         setPendingDelete(false)
-      }, [selectedId, deck?.version])
+      }, [selectedId, selectedIds, deck?.version])
 
       useEffect(() => {
         if (!addMenu) return undefined
@@ -1072,6 +1111,7 @@ window.__ModuleLoader__.load({
         return found >= 0 ? found : 0
       }, [deck, selectedId])
       const currentSlide = deck?.slides[selectedIndex] ?? null
+      const selectedCount = selectedIds.length
 
       useEffect(() => {
         if (presenting && currentSlide === null) setPresenting(false)
@@ -1107,6 +1147,69 @@ window.__ModuleLoader__.load({
         document.addEventListener('fullscreenchange', onFullscreenChange)
         return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
       }, [presenting, currentSlide?.id])
+
+      const selectThumbnail = (slideId, modifiers) => {
+        if (deck === null) return
+        document.activeElement?.blur?.()
+        changeEditingKey(null)
+        setAddMenu(false)
+        setPendingDelete(false)
+        const ids = deck.slides.map((slide) => slide.id)
+        if (!ids.includes(slideId)) return
+        const currentActive = selectedIdRef.current
+        const currentSelection = selectedIdsRef.current
+
+        if (modifiers.shiftKey) {
+          let anchor = selectionAnchorRef.current
+          if (anchor === null || !ids.includes(anchor)) {
+            anchor = currentActive !== null && ids.includes(currentActive) ? currentActive : slideId
+          }
+          const anchorIndex = ids.indexOf(anchor)
+          const clickedIndex = ids.indexOf(slideId)
+          const start = Math.min(anchorIndex, clickedIndex)
+          const end = Math.max(anchorIndex, clickedIndex)
+          const range = ids.slice(start, end + 1)
+          selectionAnchorRef.current = anchor
+          selectedIdsRef.current = range
+          selectedIdRef.current = slideId
+          setSelectedIds(range)
+          setSelectedId(slideId)
+          return
+        }
+
+        if (modifiers.ctrlKey || modifiers.metaKey) {
+          const chosen = new Set(currentSelection)
+          if (chosen.has(slideId)) {
+            if (chosen.size === 1) return
+            chosen.delete(slideId)
+            const next = ids.filter((id) => chosen.has(id))
+            selectedIdsRef.current = next
+            setSelectedIds(next)
+            if (currentActive === slideId) {
+              const index = ids.indexOf(slideId)
+              const replacement = next.find((id) => ids.indexOf(id) > index) ?? next[next.length - 1]
+              selectedIdRef.current = replacement
+              setSelectedId(replacement)
+            }
+            selectionAnchorRef.current = slideId
+            return
+          }
+          chosen.add(slideId)
+          const next = ids.filter((id) => chosen.has(id))
+          selectedIdsRef.current = next
+          selectionAnchorRef.current = slideId
+          selectedIdRef.current = slideId
+          setSelectedIds(next)
+          setSelectedId(slideId)
+          return
+        }
+
+        selectionAnchorRef.current = slideId
+        selectedIdsRef.current = [slideId]
+        selectedIdRef.current = slideId
+        setSelectedIds([slideId])
+        setSelectedId(slideId)
+      }
 
       const mutate = (operation, options = {}) => {
         if (mutationCountRef.current === 0) {
@@ -1181,12 +1284,28 @@ window.__ModuleLoader__.load({
       }
 
       const duplicateSlide = () => {
+        if (selectedIdsRef.current.length > 1) return
         void mutate({ type: 'duplicate_slide', slide: selectedIndex + 1 })
+      }
+
+      const selectedSlideNumbers = () => {
+        if (deck === null) return []
+        const chosen = new Set(selectedIdsRef.current)
+        const positions = []
+        deck.slides.forEach((slide, index) => {
+          if (chosen.has(slide.id)) positions.push(index + 1)
+        })
+        return positions
       }
 
       const deleteSlide = () => {
         if (deck === null) return
-        if (deck.slides.length <= 1) {
+        const positions = selectedSlideNumbers()
+        if (positions.length === 0) {
+          setError(t('error.noSelection'))
+          return
+        }
+        if (positions.length >= deck.slides.length) {
           setError(t('error.deleteLast'))
           return
         }
@@ -1194,12 +1313,17 @@ window.__ModuleLoader__.load({
       }
 
       const confirmDelete = () => {
+        const positions = selectedSlideNumbers()
         setPendingDelete(false)
-        void mutate({ type: 'delete_slide', slide: selectedIndex + 1 })
+        if (positions.length === 0) {
+          setError(t('error.noSelection'))
+          return
+        }
+        void mutate({ type: 'delete_slides', slides: positions })
       }
 
       const moveSlide = (direction) => {
-        if (deck === null) return
+        if (deck === null || selectedIdsRef.current.length > 1) return
         const target = selectedIndex + 1 + direction
         if (target < 1 || target > deck.slides.length) return
         void mutate({ type: 'move_slide', slide: selectedIndex + 1, to: target })
@@ -1306,7 +1430,12 @@ window.__ModuleLoader__.load({
         const slides = deckRef.current.slides
         const found = slides.findIndex((slide) => slide.id === selectedId)
         const index = Math.max(0, Math.min(slides.length - 1, (found < 0 ? 0 : found) + direction))
-        setSelectedId(slides[index].id)
+        const id = slides[index].id
+        selectedIdRef.current = id
+        selectedIdsRef.current = [id]
+        selectionAnchorRef.current = id
+        setSelectedId(id)
+        setSelectedIds([id])
       }
 
       useEffect(() => {
@@ -1436,27 +1565,40 @@ window.__ModuleLoader__.load({
         const slides = deck.slides
         body = h('div', { className: 'dsppt-body', key: 'ready' },
           h('div', { className: 'dsppt-rail', role: 'group', 'aria-label': t('tab.title') },
-            slides.map((slide, index) => h('button', {
-              type: 'button', key: slide.id,
-              'aria-current': slide.id === currentSlide?.id ? 'true' : undefined,
-              'aria-label': `${t('slide.count', { current: index + 1, total: slides.length })}${slide.title ? `: ${slide.title}` : ''}`,
-              className: 'dsppt-thumb' + (slide.id === currentSlide?.id ? ' is-selected' : ''),
-              title: t('slide.count', { current: index + 1, total: slides.length }),
-              onClick: () => {
-                document.activeElement?.blur?.()
-                setSelectedId(slide.id)
-                changeEditingKey(null)
-                setAddMenu(false)
+            slides.map((slide, index) => {
+              const isSelected = selectedIds.includes(slide.id)
+              const isCurrent = slide.id === currentSlide?.id
+              return h('button', {
+                type: 'button', key: slide.id,
+                'aria-current': isCurrent ? 'true' : undefined,
+                'aria-pressed': isSelected,
+                'aria-label': `${t('slide.count', { current: index + 1, total: slides.length })}${slide.title ? `: ${slide.title}` : ''}`,
+                className: 'dsppt-thumb' + (isSelected ? ' is-selected' : '') + (isCurrent ? ' is-current' : ''),
+                title: t('slide.count', { current: index + 1, total: slides.length }),
+                onClick: (event) => {
+                  const suppressed = suppressThumbnailClickRef.current
+                  if (suppressed !== null && suppressed.id === slide.id && Date.now() < suppressed.until) {
+                    suppressThumbnailClickRef.current = null
+                    return
+                  }
+                  selectThumbnail(slide.id, event)
+                },
+                onContextMenu: (event) => {
+                  if (!event.ctrlKey) return
+                  event.preventDefault()
+                  selectThumbnail(slide.id, event)
+                  suppressThumbnailClickRef.current = { id: slide.id, until: Date.now() + 350 }
+                },
               },
-            },
-              h(ScaledSlide, { className: 'dsppt-thumb-stage', label: `${t('slide.count', { current: index + 1, total: slides.length })}` },
-                h(SlideView, {
-                  slide, index, deckTitle: deck.title, themeId: deck.theme, editable: false,
-                  t, slidePrefix: `${deck.id}:${slide.id}`,
-                }),
-              ),
-              h('span', { className: 'dsppt-thumb-num' }, String(index + 1)),
-            )),
+                h(ScaledSlide, { className: 'dsppt-thumb-stage', label: `${t('slide.count', { current: index + 1, total: slides.length })}` },
+                  h(SlideView, {
+                    slide, index, deckTitle: deck.title, themeId: deck.theme, editable: false,
+                    t, slidePrefix: `${deck.id}:${slide.id}`,
+                  }),
+                ),
+                h('span', { className: 'dsppt-thumb-num' }, String(index + 1)),
+              )
+            }),
           ),
           h('div', { className: 'dsppt-main' },
             h('div', { className: 'dsppt-stage-area', ref: stageAreaRef },
@@ -1469,7 +1611,10 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('div', { className: 'dsppt-footline' },
-              h('span', { className: 'dsppt-hint' }, t('hint.doubleClick')),
+              h('div', { className: 'dsppt-hint-group' },
+                h('span', { className: 'dsppt-hint' }, t('hint.doubleClick')),
+                h('span', { className: 'dsppt-hint' }, t('hint.multiSelect')),
+              ),
               h('span', { className: 'dsppt-disclaimer' }, t('disclaimer')),
             ),
             h('div', { className: 'dsppt-actions' },
@@ -1491,26 +1636,41 @@ window.__ModuleLoader__.load({
                 ) : null,
               ),
               h('button', {
-                type: 'button', className: 'dsppt-iconbtn', onClick: duplicateSlide, disabled: busy,
-                title: t('btn.duplicate'), 'aria-label': t('btn.duplicate'),
+                type: 'button', className: 'dsppt-iconbtn', onClick: duplicateSlide, disabled: busy || selectedCount > 1,
+                title: selectedCount > 1 ? t('btn.singleOnly') : t('btn.duplicate'),
+                'aria-label': selectedCount > 1 ? t('btn.singleOnly') : t('btn.duplicate'),
               }, h(Icon, { name: 'copy', size: 16 })),
               h('button', {
-                type: 'button', className: 'dsppt-iconbtn', onClick: deleteSlide, disabled: busy || slides.length <= 1,
-                title: t('btn.delete'), 'aria-label': t('btn.delete'),
+                type: 'button', className: 'dsppt-iconbtn', onClick: deleteSlide,
+                disabled: busy || selectedCount === 0 || selectedCount >= slides.length,
+                title: selectedCount >= slides.length
+                  ? t('error.deleteLast')
+                  : selectedCount > 1 ? t('btn.deleteSelected', { count: selectedCount }) : t('btn.delete'),
+                'aria-label': selectedCount >= slides.length
+                  ? t('error.deleteLast')
+                  : selectedCount > 1 ? t('btn.deleteSelected', { count: selectedCount }) : t('btn.delete'),
               }, h(Icon, { name: 'trash', size: 16 })),
               h('span', { className: 'dsppt-action-sep', 'aria-hidden': 'true' }),
               h('button', {
                 type: 'button', className: 'dsppt-iconbtn', onClick: () => moveSlide(-1),
-                disabled: busy || selectedIndex <= 0, title: t('btn.up'), 'aria-label': t('btn.up'),
+                disabled: busy || selectedCount > 1 || selectedIndex <= 0,
+                title: selectedCount > 1 ? t('btn.singleOnly') : t('btn.up'),
+                'aria-label': selectedCount > 1 ? t('btn.singleOnly') : t('btn.up'),
               }, h(Icon, { name: 'up', size: 16 })),
               h('button', {
                 type: 'button', className: 'dsppt-iconbtn', onClick: () => moveSlide(1),
-                disabled: busy || selectedIndex >= slides.length - 1, title: t('btn.down'), 'aria-label': t('btn.down'),
+                disabled: busy || selectedCount > 1 || selectedIndex >= slides.length - 1,
+                title: selectedCount > 1 ? t('btn.singleOnly') : t('btn.down'),
+                'aria-label': selectedCount > 1 ? t('btn.singleOnly') : t('btn.down'),
               }, h(Icon, { name: 'down', size: 16 })),
-              h('div', { className: 'dsppt-pagecount' }, t('slide.count', { current: selectedIndex + 1, total: slides.length })),
+              h('div', { className: 'dsppt-pagecount' },
+                t('slide.count', { current: selectedIndex + 1, total: slides.length })
+                + (selectedCount > 1 ? ` · ${t('selection.count', { count: selectedCount })}` : ''),
+              ),
             ),
             pendingDelete ? h('div', {
-              className: 'dsppt-confirm', role: 'group', 'aria-label': t('confirm.delete'),
+              className: 'dsppt-confirm', role: 'group',
+              'aria-label': selectedCount > 1 ? t('confirm.deleteSelected', { count: selectedCount }) : t('confirm.delete'),
               onKeyDown: (event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault()
@@ -1519,9 +1679,11 @@ window.__ModuleLoader__.load({
                 }
               },
             },
-              h('span', { className: 'dsppt-confirm-text', 'aria-live': 'assertive' }, t('confirm.delete')),
+              h('span', { className: 'dsppt-confirm-text', 'aria-live': 'assertive' },
+                selectedCount > 1 ? t('confirm.deleteSelected', { count: selectedCount }) : t('confirm.delete'),
+              ),
               h('button', { type: 'button', className: 'dsppt-btn dsppt-btn-quiet', autoFocus: true, onClick: () => setPendingDelete(false) }, t('btn.cancel')),
-              h('button', { type: 'button', className: 'dsppt-btn dsppt-btn-danger', onClick: confirmDelete, disabled: busy }, t('btn.delete')),
+              h('button', { type: 'button', className: 'dsppt-btn dsppt-btn-danger', onClick: confirmDelete, disabled: busy }, t('btn.deleteConfirm')),
             ) : null,
           ),
         )
@@ -1719,6 +1881,7 @@ window.__ModuleLoader__.load({
 .dsppt-thumb{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border:1.5px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}
 .dsppt-thumb:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dsppt-thumb.is-selected{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-1)}
+.dsppt-thumb.is-current .dsppt-thumb-num{color:var(--dsw-alias-brand-primary);font-weight:600}
 .dsppt-thumb:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .dsppt-thumb-num{font-size:10.5px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
 .dsppt-stage{flex:none;background:var(--dsw-alias-bg-layer-1);border-radius:10px;box-shadow:0 8px 30px color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent)}
@@ -1728,6 +1891,7 @@ window.__ModuleLoader__.load({
 .dsppt-stage-area{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;padding:16px 16px 8px;overflow:auto}
 .dsppt-main-stage{width:100%;max-width:1000px;margin-top:auto;margin-bottom:auto}
 .dsppt-footline{flex:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:0 16px 8px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}
+.dsppt-hint-group{display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
 .dsppt-disclaimer{white-space:normal}
 .dsppt-actions{position:relative;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:6px 10px;border-top:1px solid var(--dsw-alias-border-l1);border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base)}
 .dsppt-iconbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}

@@ -148,3 +148,25 @@ test('duplicate, set_title and move update the deck', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('bulk deletion removes selected pages and keeps the deck valid', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-ppt-test-'))
+  try {
+    const { session, service } = fixture()
+    session.header.cwd = dir
+    await service.createDeck(session.id, {
+      slides: [1, 2, 3, 4, 5].map((n) => ({ layout: 'bullets', title: `Page ${n}` })),
+    })
+    const removed = await service.mutate(session.id, {
+      operation: { type: 'delete_slides', slides: [2, 4, 4] },
+    })
+    assert.deepEqual(removed.deck.slides.map((slide) => slide.title), ['Page 1', 'Page 3', 'Page 5'])
+    assert.equal(removed.selected, 1)
+    await assert.rejects(
+      service.mutate(session.id, { operation: { type: 'delete_slides', slides: [1, 2, 3] } }),
+      (error) => error.code === 'last-slide',
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

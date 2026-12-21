@@ -129,6 +129,10 @@ test('registered tool and HTTP routes share one deck', async () => {
     assert.ok(download.bytes.length > 1000)
     const file = await stat(join(dir, 'API 测试.pptx'))
     assert.ok(file.size > 1000)
+
+    const afterBulkDelete = await tool.execute({ action: 'delete_slides', slide_numbers: [2] }, exec)
+    assert.equal(afterBulkDelete.ok, true)
+    assert.equal(afterBulkDelete.slideCount, 1)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
