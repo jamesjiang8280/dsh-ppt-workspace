@@ -2013,11 +2013,11 @@ window.__ModuleLoader__.load({
 .dsppt-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dsppt-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .dsppt-btn:disabled{opacity:.45;cursor:default}
-.dsppt-btn-primary{color:var(--dsw-alias-bg-base);background:var(--dsw-alias-brand-primary);border-color:transparent}
-.dsppt-btn-primary:hover:not(:disabled){color:var(--dsw-alias-bg-base);background:var(--dsw-alias-brand-primary);filter:brightness(1.06)}
+.dsppt-btn-primary{color:var(--dsw-alias-label-primary-foreground);background:var(--dsw-alias-button-primary-fill);border-color:transparent}
+.dsppt-btn-primary:hover:not(:disabled){color:var(--dsw-alias-label-primary-foreground);background:var(--dsw-alias-button-primary-hover);filter:none}
 .dsppt-btn-soft{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1)}
-.dsppt-btn-danger{color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-error-primary)}
-.dsppt-btn-danger:hover:not(:disabled){color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-error-primary);filter:brightness(1.06)}
+.dsppt-btn-danger{color:var(--dsw-alias-label-on-color);background:var(--dsw-alias-state-error-primary)}
+.dsppt-btn-danger:hover:not(:disabled){color:var(--dsw-alias-label-on-color);background:var(--dsw-alias-state-error-primary);filter:brightness(1.06)}
 .dsppt-btn-label{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsppt-theme-dot{flex:none;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px var(--dsw-alias-border-l2)}
 .dsppt-progress{position:relative;flex:none;height:2px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}
@@ -2076,8 +2076,8 @@ window.__ModuleLoader__.load({
 .dsppt-prompt{flex:1;min-width:0;min-height:38px;max-height:118px;padding:8px 10px;resize:none;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1.45;outline:none}
 .dsppt-prompt::placeholder{color:var(--dsw-alias-label-secondary);opacity:.8}
 .dsppt-prompt:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}
-.dsppt-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 11px;border:0;border-radius:10px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12px;cursor:pointer}
-.dsppt-send:hover:not(:disabled){filter:brightness(1.06)}
+.dsppt-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 11px;border:0;border-radius:10px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:12px;cursor:pointer}
+.dsppt-send:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);filter:none}
 .dsppt-send:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsppt-send:disabled{opacity:.4;cursor:default}
 .dsppt-empty{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 24px;overflow:auto;text-align:center}
