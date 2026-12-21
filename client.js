@@ -1938,6 +1938,42 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** DSH's skill glyph, kept identical to the skill tool row. */
+    function SkillOutlineGlyph({ size = 16 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '-.25 -.25 17 17', fill: 'none', strokeWidth: 1,
+        'aria-hidden': 'true', focusable: 'false', style: { display: 'block', flex: 'none' },
+      },
+        h('path', {
+          d: 'M4.57788 5.77124H10.7029', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+        }),
+        h('path', {
+          d: 'M4.57788 8.89819H7.91879', stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+        }),
+        h('path', {
+          d: 'M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z',
+          fill: 'currentColor',
+        }),
+        h('path', {
+          d: 'M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z',
+          stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+        }),
+      )
+    }
+
+    /** DSH's composer chevron glyph. */
+    function ChevronDownGlyph({ size = 14 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '1 1 14 14', fill: 'none', strokeWidth: 1,
+        'aria-hidden': 'true', focusable: 'false', style: { display: 'block', flex: 'none' },
+      },
+        h('path', {
+          d: 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6',
+          stroke: 'currentColor', vectorEffect: 'non-scaling-stroke',
+        }),
+      )
+    }
+
     /** Compact composer control that opens the official '/skill' menu. */
     function PptSkillButton({ sessionId, useInput, inputActions, openSkillMenu, t }) {
       const draft = useInput(state => state?.draft ?? '')
@@ -1957,8 +1993,9 @@ window.__ModuleLoader__.load({
         onMouseDown: (event) => { if (event.button === 0) event.preventDefault() },
         onClick,
       },
-        h(Icon, { name: 'spark', size: 14 }),
-        h('span', null, t('skillButton.label')),
+        h(SkillOutlineGlyph, { size: 16 }),
+        h('span', { className: 'dsppt-skillbtn-label' }, t('skillButton.label')),
+        h('span', { className: 'dsppt-skillbtn-chevron' }, h(ChevronDownGlyph, { size: 14 })),
       )
     }
 
@@ -1966,9 +2003,11 @@ window.__ModuleLoader__.load({
 .dsppt-root{box-sizing:border-box;position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;font-family:var(--dsw-font-family,"PingFang SC","Microsoft YaHei",system-ui,sans-serif);font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);container-type:inline-size}
 .dsppt-root *{box-sizing:border-box}
 .dsppt-root button{font-family:inherit}
-.dsppt-skillbtn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}
-.dsppt-skillbtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsppt-skillbtn{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:28px;padding:0 4px 0 12px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}
+@media (hover:hover){.dsppt-skillbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dsppt-skillbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
+.dsppt-skillbtn-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsppt-skillbtn-chevron{flex:none;display:inline-flex;color:var(--dsw-alias-label-caption)}
 .dsppt-topbar{flex:none;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dsppt-brand{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
 .dsppt-title-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
