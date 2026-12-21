@@ -1,0 +1,7 @@
+# dsh-ppt-workspace — conversational slide workspace.
+# Host half registers the ppt_deck tool and the /dsh-ppt/api/* routes;
+# the browser half adds the right-sidebar slide tab and its launcher.
+- insert:
+    - id: ppt-workspace
+      name: 'dsh-ppt-workspace'
+      config: {}

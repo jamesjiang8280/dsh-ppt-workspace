@@ -1,0 +1,71 @@
+{
+  "name": "dsh-ppt-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Conversational slide workspace for DeepSeek Harness: generate and edit structured decks through chat, preview them in the right sidebar, edit text in place, and export editable PPTX files.",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "test",
+    "examples"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/model.js && node --check lib/pptx.js && node --check lib/deck-service.js && node --check lib/http-fence.js",
+    "test": "node --test test/*.test.mjs",
+    "verify": "npm run check && npm test"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "presentation",
+    "slides",
+    "pptx",
+    "chat"
+  ],
+  "license": "MIT",
+  "author": "jamesjiang8280",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jamesjiang8280/dsh-ppt-workspace.git"
+  },
+  "homepage": "https://github.com/jamesjiang8280/dsh-ppt-workspace#readme",
+  "bugs": {
+    "url": "https://github.com/jamesjiang8280/dsh-ppt-workspace/issues"
+  }
+}
