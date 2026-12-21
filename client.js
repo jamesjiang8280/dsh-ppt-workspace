@@ -1941,7 +1941,7 @@ window.__ModuleLoader__.load({
     /** DSH's skill glyph, kept identical to the skill tool row. */
     function SkillOutlineGlyph({ size = 16 }) {
       return h('svg', {
-        width: size, height: size, viewBox: '-.25 -.25 17 17', fill: 'none', strokeWidth: 1,
+        width: size, height: size, viewBox: '-.25 -.25 17 17', fill: 'none', strokeWidth: 1.3,
         'aria-hidden': 'true', focusable: 'false', style: { display: 'block', flex: 'none' },
       },
         h('path', {
@@ -1974,6 +1974,17 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Kept separate from the workspace stylesheet: the composer button must be
+    // styled even while the right-sidebar workspace is closed.
+    const SKILL_BUTTON_CSS = String.raw`
+.dsppt-skillbtn{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:28px;padding:0 4px 0 12px;border:none;border-radius:var(--dsw-radius-sm);outline:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer;appearance:none}
+.dsppt-skillbtn:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
+.dsppt-skillbtn-icon{flex:none;display:inline-flex}
+.dsppt-skillbtn-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsppt-skillbtn-chevron{flex:none;display:inline-flex;color:var(--dsw-alias-label-caption)}
+@media (hover:hover){.dsppt-skillbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+`
+
     /** Compact composer control that opens the official '/skill' menu. */
     function PptSkillButton({ sessionId, useInput, inputActions, openSkillMenu, t }) {
       const draft = useInput(state => state?.draft ?? '')
@@ -1986,16 +1997,19 @@ window.__ModuleLoader__.load({
           span,
         })
       }
-      return h('button', {
-        type: 'button', className: 'dsppt-skillbtn',
-        title: t('skillButton.title'), 'aria-label': t('skillButton.title'),
-        'aria-haspopup': 'listbox',
-        onMouseDown: (event) => { if (event.button === 0) event.preventDefault() },
-        onClick,
-      },
-        h(SkillOutlineGlyph, { size: 16 }),
-        h('span', { className: 'dsppt-skillbtn-label' }, t('skillButton.label')),
-        h('span', { className: 'dsppt-skillbtn-chevron' }, h(ChevronDownGlyph, { size: 14 })),
+      return h(React.Fragment, null,
+        h('style', null, SKILL_BUTTON_CSS),
+        h('button', {
+          type: 'button', className: 'dsppt-skillbtn',
+          title: t('skillButton.title'), 'aria-label': t('skillButton.title'),
+          'aria-haspopup': 'listbox',
+          onMouseDown: (event) => { if (event.button === 0) event.preventDefault() },
+          onClick,
+        },
+          h('span', { className: 'dsppt-skillbtn-icon' }, h(SkillOutlineGlyph, { size: 16 })),
+          h('span', { className: 'dsppt-skillbtn-label' }, t('skillButton.label')),
+          h('span', { className: 'dsppt-skillbtn-chevron' }, h(ChevronDownGlyph, { size: 14 })),
+        ),
       )
     }
 
@@ -2003,11 +2017,6 @@ window.__ModuleLoader__.load({
 .dsppt-root{box-sizing:border-box;position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;font-family:var(--dsw-font-family,"PingFang SC","Microsoft YaHei",system-ui,sans-serif);font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);container-type:inline-size}
 .dsppt-root *{box-sizing:border-box}
 .dsppt-root button{font-family:inherit}
-.dsppt-skillbtn{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:28px;padding:0 4px 0 12px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}
-@media (hover:hover){.dsppt-skillbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dsppt-skillbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
-.dsppt-skillbtn-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsppt-skillbtn-chevron{flex:none;display:inline-flex;color:var(--dsw-alias-label-caption)}
 .dsppt-topbar{flex:none;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dsppt-brand{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
 .dsppt-title-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
