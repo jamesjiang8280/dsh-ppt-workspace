@@ -24,6 +24,10 @@
 - 顶部切换配色、进入演示（← / → 翻页，Esc 退出）、导出 PPTX。
 - 导出会写入当前工作目录的 `<演示文稿标题>.pptx`，并通过浏览器下载。
 
+## 输入框技能入口
+
+输入框工具栏（加号与工作区模式选择器之后）新增 **技能** 按钮。单击它会打开 DSH 内置的技能候选菜单（与输入 `/` 后出现的“技能”分组相同），列出当前会话可用的全部技能；选择一项后会在输入框中插入 `/技能名 `，按回车发送即调用。命令、技能与引用仍使用 DSH 原生机制。
+
 ## 模型侧工具
 
 `ppt_deck` 的动作：`create`、`read`、`update_slide`、`add_slide`、`delete_slide`、`delete_slides`、`duplicate_slide`、`move_slide`、`reorder_slides`、`set_theme`、`set_title`、`export`。批量删除使用 `delete_slides`，并传入 1 起始的 `slide_numbers` 数组；整份重排使用 `reorder_slides` 并传入全部页面 ID 的新顺序。演示文稿以结构化的版式描述，而不是整页截图，因此导出的文本和形状在 PowerPoint、Keynote 或 WPS 中仍可编辑。

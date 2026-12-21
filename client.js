@@ -3,8 +3,9 @@
  *
  * Registers:
  * - a right-sidebar tab type (kind `dsh-ppt`) with a guide entry and body;
- * - an invisible status watcher that opens the tab when a chat request creates
- *   or replaces a deck (there is no composer launcher entry);
+ * - a Skills button in the composer tool row that opens the built-in skill
+ *   source, plus an invisible status watcher that opens the tab when a chat
+ *   request creates or replaces a deck;
  * - the slide workspace UI: thumbnails, live preview, inline text editing,
  *   layout editing, presentation mode, theme cycling and PPTX export.
  *
@@ -26,6 +27,8 @@ window.__ModuleLoader__.load({
     const zh = {
       'tab.title': '演示文稿',
       'guide.description': '用对话生成、编辑并导出 PPTX',
+      'skillButton.label': '技能',
+      'skillButton.title': '选择技能（插入 /名称）',
       'loading': '正在读取演示文稿…',
       'error.title': '演示文稿工作台暂时不可用',
       'error.retry': '重试',
@@ -114,6 +117,8 @@ window.__ModuleLoader__.load({
     const en = {
       'tab.title': 'Slides',
       'guide.description': 'Create, edit, and export PPTX through chat',
+      'skillButton.label': 'Skills',
+      'skillButton.title': 'Choose a skill (inserts /name)',
       'loading': 'Reading the presentation…',
       'error.title': 'The slide workspace is unavailable',
       'error.retry': 'Retry',
@@ -1933,10 +1938,37 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Compact composer control that opens the official '/skill' menu. */
+    function PptSkillButton({ sessionId, useInput, inputActions, openSkillMenu, t }) {
+      const draft = useInput(state => state?.draft ?? '')
+      if (sessionId === undefined || inputActions === undefined) return null
+      const onClick = () => {
+        const span = inputActions.captureInsertion()
+        openSkillMenu(sessionId, {
+          trigger: '/', query: '', quoted: false,
+          position: draft.slice(0, Math.max(0, span.start)).trim() === '' ? 'leading' : 'inline',
+          span,
+        })
+      }
+      return h('button', {
+        type: 'button', className: 'dsppt-skillbtn',
+        title: t('skillButton.title'), 'aria-label': t('skillButton.title'),
+        'aria-haspopup': 'listbox',
+        onMouseDown: (event) => { if (event.button === 0) event.preventDefault() },
+        onClick,
+      },
+        h(Icon, { name: 'spark', size: 14 }),
+        h('span', null, t('skillButton.label')),
+      )
+    }
+
     const CSS = String.raw`
 .dsppt-root{box-sizing:border-box;position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;font-family:var(--dsw-font-family,"PingFang SC","Microsoft YaHei",system-ui,sans-serif);font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);container-type:inline-size}
 .dsppt-root *{box-sizing:border-box}
 .dsppt-root button{font-family:inherit}
+.dsppt-skillbtn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}
+.dsppt-skillbtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsppt-skillbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
 .dsppt-topbar{flex:none;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dsppt-brand{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
 .dsppt-title-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -2226,6 +2258,27 @@ window.__ModuleLoader__.load({
         'dsh-ppt-workspace: tab title',
       )
 
+      const openSkillMenu = (sessionId, hit) => {
+        try {
+          const binding = ctx.sessions.binding(sessionId)
+          if (binding === undefined) return
+          ctx.inputTriggers.sessionOf(binding.ctx).toggleSource('skill', hit)
+        } catch {
+          // The session or the trigger pipeline may be unavailable while shutting down.
+        }
+      }
+
+      ctx.effect(
+        () => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'dsh-ppt-workspace.skill-button',
+          order: 10,
+          locale: NS,
+          inject: () => ({ openSkillMenu }),
+        }, PptSkillButton)),
+        'dsh-ppt-workspace: composer skill button',
+      )
+
       // Watch the mounted conversation for a newly created/replaced deck and
       // open the workspace tab if it is not already present. This is invisible:
       // there is intentionally no persistent launcher entry in the composer.
@@ -2270,7 +2323,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight'],
+      inject: ['slots', 'locale', 'sessions', 'inputTriggers', 'sidebarRightTabs', 'sidebarRight'],
       apply,
     }
   },
